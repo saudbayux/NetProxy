@@ -68,6 +68,11 @@ jobs:
           mkdir -p "$stage"
           7z x -y "$base_dir/NetProxy_v9.2.0_1308_android_arm64.zip" -o"$stage" >/dev/null
           install -m 0755 "$RUNNER_TEMP/netproxyd-android" "$stage/bin/netproxyd"
+          # 官方底包中的安装脚本仍带 telemetry 锁，必须用本分支的脚本覆盖。
+          for script in action.sh customize.sh service.sh uninstall.sh; do
+            install -m 0644 "src/packaging/android/$script" "$stage/$script"
+          done
+          ! grep -q 'telemetry' "$stage/customize.sh"
           test -s "$stage/bin/sing-box"
           test -s "$stage/NetProxy.apk"
           test -s "$stage/bin/android-platform.dex"
@@ -110,6 +115,7 @@ jobs:
             exit 1
           fi
           cmp "$RUNNER_TEMP/netproxyd-android" "$check_dir/bin/netproxyd"
+          ! grep -q 'telemetry' "$check_dir/customize.sh"
           test -s "$check_dir/bin/sing-box"
           test -s "$check_dir/NetProxy.apk"
           test -s "$check_dir/bin/android-platform.dex"

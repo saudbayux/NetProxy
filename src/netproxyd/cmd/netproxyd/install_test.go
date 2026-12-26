@@ -103,7 +103,6 @@ func verifyInstalledAPI(t *testing.T, layout paths.Layout, target platform.OS, b
 		t.Fatal(err)
 	}
 	options := host.FromLayout(layout, target, "test", build)
-	options.Telemetry = nil
 	server, err := httpapi.New(options, api)
 	if err != nil {
 		t.Fatal(err)

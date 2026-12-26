@@ -32,9 +32,8 @@ cp LICENSE NOTICE src/manager/android/src/main/assets/licenses/Scripta-LICENSE.t
 
 export CGO_ENABLED=0 GOAMD64=v1
 export GOTOOLCHAIN="go$(awk '/^go / {print $2; exit}' src/netproxyd/go.mod)"
-telemetry=$(node .github/scripts/telemetry-flags.mjs)
 go -C src/netproxyd build -mod=readonly -trimpath -buildvcs=false -pgo=auto \
-  -ldflags="-s -w -buildid= -X main.version=v$version -X main.build=$build $telemetry" -o "$host/bin/netproxyd" ./cmd/netproxyd
+  -ldflags="-s -w -buildid= -X main.version=v$version -X main.build=$build" -o "$host/bin/netproxyd" ./cmd/netproxyd
 core=$(node .github/scripts/build-core.mjs linux "$host/bin/sing-box")
 cp "$core/LICENSE" "$host/SING-BOX-LICENSE.txt"
 install -Dm644 "$pack/netproxyd.service" "$stage/usr/lib/systemd/system/netproxyd.service"

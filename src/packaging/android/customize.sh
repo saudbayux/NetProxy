@@ -188,8 +188,6 @@ with_user_data_locks() (
   flock -n 6 6>&6 || exit 1
   exec 8>"$USER_HOME/config/singbox/inbound.json.lock"
   flock -n 8 8>&8 || exit 1
-  exec 3>/dev/netproxy/telemetry.lock.flock
-  flock -n 3 3>&3 || exit 1
   local digest file
   digest="$(printf '%s\000root' "$USER_HOME/data/catalog" | sha256sum | cut -c1-16)"
   [ "${#digest}" -eq 16 ] || exit 1

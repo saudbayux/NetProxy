@@ -76,7 +76,6 @@ assert.ok(tun.auto_route && tun.auto_redirect)
 JS
 grep -q 'install-' DEBIAN/postinst
 "$host/bin/netproxyd" check
-test ! -e "$NETPROXY_HOME/data/telemetry/state.json"
 kill "$pid"
 wait "$pid"
 pid=

@@ -79,13 +79,8 @@ type Options struct {
 	NetworkDebounceInterval time.Duration
 	Now                     func() time.Time
 	NewTimer                TimerFactory
-	CoreRunning             func() bool
 	Initialize              func(context.Context) error
 	RunServer               func(context.Context, <-chan struct{}, func() func()) error
-	Telemetry               interface {
-		Run(context.Context, func() bool, func())
-		Notify()
-	}
 }
 
 // Summary 是一次调度轮次的结果。
@@ -135,17 +130,6 @@ func Run(ctx context.Context, options Options, wake <-chan struct{}, logger *log
 		logger = log.New(os.Stderr, "", 0)
 	}
 	background, cancelBackground := context.WithCancel(ctx)
-	var telemetryDone chan struct{}
-	if options.Telemetry != nil {
-		telemetryDone = make(chan struct{})
-		go func() {
-			defer close(telemetryDone)
-			options.Telemetry.Run(background, options.CoreRunning, func() {
-				logWorker(logger, "WARN", "telemetry.upload", "waiting", "设备统计暂未完成，将稍后重试")
-			})
-		}()
-	}
-
 	networkWatchEnabled := false
 	var networkDone chan struct{}
 	var cancelNetwork context.CancelFunc
@@ -154,9 +138,6 @@ func Run(ctx context.Context, options Options, wake <-chan struct{}, logger *log
 			cancelNetwork()
 		}
 		cancelBackground()
-		if telemetryDone != nil {
-			<-telemetryDone
-		}
 		if networkDone != nil {
 			<-networkDone
 		}
@@ -215,7 +196,7 @@ func Run(ctx context.Context, options Options, wake <-chan struct{}, logger *log
 		} else {
 			consecutiveFailures = 0
 		}
-		if nearest == 0 && !networkWatchEnabled && options.Telemetry == nil && options.RunServer == nil {
+		if nearest == 0 && !networkWatchEnabled && options.RunServer == nil {
 			logWorker(logger, "INFO", "worker.run", "stopped", "没有启用自动更新的订阅，Worker 退出")
 			return nil
 		}
@@ -232,9 +213,6 @@ func Run(ctx context.Context, options Options, wake <-chan struct{}, logger *log
 				logWorker(logger, "INFO", "worker.run", "stopped", "后台 Worker 已停止")
 				return nil
 			case <-wake:
-				if options.Telemetry != nil {
-					options.Telemetry.Notify()
-				}
 				stopTimer(timer)
 				break wait
 			case <-timer.C():

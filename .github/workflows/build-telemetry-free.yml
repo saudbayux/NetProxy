@@ -1,0 +1,144 @@
+name: 构建无统计版模块
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - telemetry-free
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: 验证源码并构建无统计 NetProxy
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: 拉取完整源码
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: 配置 Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: src/netproxyd/go.mod
+          cache: false
+
+      - name: 配置 Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: 验证并构建 Android arm64 netproxyd
+        shell: bash
+        env:
+          NETPROXY_CI_BUILD_DIR: ${{ runner.temp }}/netproxy-build
+        run: |
+          set -euo pipefail
+          sh tests/ci_verify.sh
+          test -x "$NETPROXY_CI_BUILD_DIR/netproxyd-android"
+          install -m 0755 "$NETPROXY_CI_BUILD_DIR/netproxyd-android" "$RUNNER_TEMP/netproxyd-android"
+
+      - name: 确认构建产物不含 PostHog 统计标识
+        shell: bash
+        run: |
+          set -euo pipefail
+          if strings "$RUNNER_TEMP/netproxyd-android" | grep -Ei 'posthog|NetProxy:telemetry|telemetry\.(device|enabled)|telemetry-flags'; then
+            echo '构建产物中仍发现统计相关标识' >&2
+            exit 1
+          fi
+          file "$RUNNER_TEMP/netproxyd-android" | grep -q 'ARM aarch64'
+
+      - name: 下载官方 v9.2.0 模块并替换 netproxyd
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          base_dir="$RUNNER_TEMP/netproxy-base"
+          mkdir -p "$base_dir"
+          gh release download v9.2.0 \
+            --repo NetProxy-Project/NetProxy \
+            --pattern 'NetProxy_v9.2.0_1308_android_arm64.zip' \
+            --dir "$base_dir"
+          stage="$RUNNER_TEMP/netproxy-stage"
+          rm -rf "$stage"
+          mkdir -p "$stage"
+          7z x -y "$base_dir/NetProxy_v9.2.0_1308_android_arm64.zip" -o"$stage" >/dev/null
+          install -m 0755 "$RUNNER_TEMP/netproxyd-android" "$stage/bin/netproxyd"
+          test -s "$stage/bin/sing-box"
+          test -s "$stage/NetProxy.apk"
+          test -s "$stage/bin/android-platform.dex"
+          test -s "$stage/webroot/index.html" -o -d "$stage/webroot"
+          # 保留现有模块 id 以升级安装并保留用户配置；移除官方更新地址，避免被官方包覆盖。
+          build="$(git rev-list --count HEAD)"
+          cat > "$stage/module.prop" <<EOF
+          id=netproxy
+          name=NetProxy 无统计版
+          version=v9.2.0-telemetry-free
+          versionCode=$build
+          author=Fanju
+          description=基于 sing-box 内核的透明代理工具（已移除设备统计）
+          EOF
+          out="$RUNNER_TEMP/NetProxy_v9.2.0-telemetry-free_${build}_android_arm64.zip"
+          rm -f "$out"
+          (
+            cd "$stage"
+            7z a -tzip -mm=XZ:d=64m -mx=9 "$out" . -x!NetProxy.apk -x!module.prop -x!webroot >/dev/null
+            7z a -tzip -mm=Deflate -mx=9 "$out" webroot >/dev/null
+            7z a -tzip -mx=0 "$out" NetProxy.apk module.prop >/dev/null
+          )
+          7z t "$out" >/dev/null
+          echo "OUT_FILE=$out" >> "$GITHUB_ENV"
+          echo "BUILD_NUMBER=$build" >> "$GITHUB_ENV"
+
+      - name: 复核最终模块包
+        shell: bash
+        run: |
+          set -euo pipefail
+          check_dir="$RUNNER_TEMP/netproxy-check"
+          rm -rf "$check_dir"
+          mkdir -p "$check_dir"
+          7z x -y "$OUT_FILE" -o"$check_dir" >/dev/null
+          grep -q '^id=netproxy$' "$check_dir/module.prop"
+          grep -q '^versionCode=' "$check_dir/module.prop"
+          ! grep -q '^updateJson=' "$check_dir/module.prop"
+          if strings "$check_dir/bin/netproxyd" | grep -Ei 'posthog|NetProxy:telemetry|telemetry\.(device|enabled)|telemetry-flags'; then
+            echo '最终模块包中的 netproxyd 仍含统计标识' >&2
+            exit 1
+          fi
+          cmp "$RUNNER_TEMP/netproxyd-android" "$check_dir/bin/netproxyd"
+          test -s "$check_dir/bin/sing-box"
+          test -s "$check_dir/NetProxy.apk"
+          test -s "$check_dir/bin/android-platform.dex"
+          find "$check_dir/webroot" -type f | grep -q .
+          sha256sum "$OUT_FILE" | tee "$RUNNER_TEMP/sha256.txt"
+          cp "$check_dir/module.prop" "$RUNNER_TEMP/module.prop.txt"
+
+      - name: 上传无统计版模块包
+        uses: actions/upload-artifact@v7
+        with:
+          name: NetProxy-v9.2.0-telemetry-free-android-arm64
+          path: ${{ env.OUT_FILE }}
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+          overwrite: true
+
+      - name: 在任务摘要中记录校验信息
+        shell: bash
+        run: |
+          {
+            echo '## NetProxy 无统计版构建完成'
+            echo
+            echo '```'
+            cat "$RUNNER_TEMP/sha256.txt"
+            echo '```'
+            echo
+            echo 'module.prop:'
+            echo '```'
+            cat "$RUNNER_TEMP/module.prop.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

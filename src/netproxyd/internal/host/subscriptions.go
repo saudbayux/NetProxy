@@ -10,7 +10,6 @@ import (
 
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/catalog"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/provider"
-	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/service"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/subscription"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/worker"
 )
@@ -298,13 +297,6 @@ func WorkerOptions(options Options) worker.Options {
 			_, err := EvaluateNetwork(ctx, options, networkType, ssid)
 			return err
 		},
-	}
-	if options.Telemetry != nil {
-		workerOptions.Telemetry = options.Telemetry
-		workerOptions.CoreRunning = func() bool {
-			state, err := ReadServiceState(options.StateFile)
-			return err == nil && state.State == "ready" && state.PID > 0 && service.FindProcess(options.SingBoxPath, int(state.PID)) == int(state.PID)
-		}
 	}
 	return workerOptions
 }

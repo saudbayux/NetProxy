@@ -110,8 +110,6 @@ reset_modules() {
   BACKGROUND=true
   check_install_dirs
   mkdir -p "$USER_HOME/data/catalog/staging" "$USER_HOME/data/catalog/subscription"
-  mkdir -p "$USER_HOME/data/telemetry"
-  printf '%s\n' 'current-telemetry-queue' > "$USER_HOME/data/telemetry/state.json"
   printf '%s\n' 'temporary' > "$USER_HOME/data/catalog/staging/download.tmp"
   printf '%s\n' 'subscription-meta' > "$USER_HOME/data/catalog/subscription/meta.json"
   printf '%s\n' 'subscription-provider' > "$USER_HOME/data/catalog/subscription/provider.json"
@@ -163,7 +161,6 @@ test_snapshot_modes() (
       assert_module "$USER_HOME/config/netproxy.json" current
       assert_value "$USER_HOME/config/singbox/rules/custom/custom.json" current-local
       assert_value "$USER_HOME/data/singbox/cache.db" current-cache
-      assert_value "$USER_HOME/data/telemetry/state.json" current-telemetry-queue
       assert_value "$INSTALL_LOG" install-stage-preserve
       continue
     fi

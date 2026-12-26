@@ -49,7 +49,6 @@ func resourceFixture(t testing.TB) *Server {
 	layout := paths.New(root)
 	layout.StateRoot = filepath.Join(root, "dev")
 	options := host.FromLayout(layout, platform.Android, "test", "1")
-	options.Telemetry = nil
 	options.RequestTimeout = 20 * time.Millisecond
 	resourceWriteFile(t, options.HostConfig, resourceTestModule)
 	resourceWriteFile(t, options.InboundConfig, resourceTestInbound)

@@ -19,7 +19,12 @@ func startServiceCommand(command *exec.Cmd, exited func(*os.ProcessState)) error
 	if err := command.Start(); err != nil {
 		return err
 	}
-	go func() { _ = command.Wait(); exited(command.ProcessState) }()
+	go func() {
+		_ = command.Wait()
+		if exited != nil {
+			exited(command.ProcessState)
+		}
+	}()
 	return nil
 }
 

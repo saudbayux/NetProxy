@@ -21,7 +21,6 @@ mkdir -p "$BUILD_DIR"
 #######################################
 build_binaries() {
   printf '%s\n' '开始构建 netproxyd'
-  telemetry=$(node "$ROOT/.github/scripts/telemetry-flags.mjs")
   (
     cd "$NATIVE_DIR"
     if [ "${NETPROXY_VERIFY_API:-0}" = 1 ]; then
@@ -36,7 +35,7 @@ build_binaries() {
     version="go$(awk '/^go / { sub(/\r$/, "", $2); print $2; exit }' go.mod)"
     GOTOOLCHAIN="$version" CC="$cc" CGO_ENABLED=1 GOOS=android GOARCH=arm64 go build \
       -trimpath -buildvcs=false -pgo=auto \
-      -ldflags="-s -w -buildid= -X main.version=v$(cat "$ROOT/VERSION") -X main.build=$(git rev-list --count HEAD) $telemetry" \
+      -ldflags="-s -w -buildid= -X main.version=v$(cat "$ROOT/VERSION") -X main.build=$(git rev-list --count HEAD)" \
       -o "$BUILD_DIR/netproxyd-android" \
       ./cmd/netproxyd
     info="$(go version -m "$BUILD_DIR/netproxyd-android")"

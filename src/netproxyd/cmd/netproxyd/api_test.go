@@ -77,7 +77,6 @@ func TestAPIResetRebindsAfterResponse(t *testing.T) {
 	if err := listener.Close(); err != nil {
 		t.Fatal(err)
 	}
-	options.Telemetry = nil
 	next := config
 	next.Secret = "reset-test-only"
 	configFile, err := os.ReadFile(path)

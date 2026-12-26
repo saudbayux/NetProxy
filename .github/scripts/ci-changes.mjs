@@ -15,7 +15,7 @@ export function classifyChanges(paths) {
   const scripts = paths.filter(path => path.startsWith('.github/scripts/'))
   const build = touches('.github/actions/', '.github/resources.json', '.github/workflows/ci.yml',
     '.github/workflows/build-windows.yml', '.github/workflows/build-linux.yml', '.github/workflows/build-module.yml', '.github/workflows/release.yml', '.github/workflows/publish-kernelsu.yml') ||
-    scripts.some(path => !path.endsWith('.test.mjs') && !/^\.github\/scripts\/(update-|render-update-report|check-ebpf-schema|telemetry-dashboard)/.test(path))
+    scripts.some(path => !path.endsWith('.test.mjs') && !/^\.github\/scripts\/(update-|render-update-report|check-ebpf-schema)/.test(path))
   const daemon = touches('src/netproxyd/')
   // 只排除已知的专属源码集；新目录默认由所有客户端验证。
   const sourceSets = new Set(paths.filter(path => path.startsWith('src/manager/')).map(path => {

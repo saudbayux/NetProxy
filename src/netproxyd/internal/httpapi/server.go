@@ -368,9 +368,6 @@ func (s *Server) route(pattern string, budget time.Duration, expensive bool, han
 			s.fail(w, ctx, err)
 			return
 		}
-		if pattern != resetRoute && pattern != "GET /api/v1/info" && !strings.Contains(pattern, "/android/") {
-			host.RecordActivity(ctx, s.options)
-		}
 		status := http.StatusOK
 		switch pattern {
 		case "POST /api/v1/nodes", "POST /api/v1/catalog/groups", "POST /api/v1/catalog/local-groups":

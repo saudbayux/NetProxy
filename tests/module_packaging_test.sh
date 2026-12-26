@@ -75,19 +75,20 @@ assert_not_contains "$PR_VERIFY_WORKFLOW" 'ANDROID_KEYSTORE_BASE64'
 assert_not_contains "$PR_VERIFY_WORKFLOW" 'TG_BOT_TOKEN'
 assert_contains "$VERIFY_SCRIPT" '-ldflags="-s -w -buildid='
 for script in "$VERIFY_SCRIPT" "$ROOT/src/packaging/linux/package.sh" "$ROOT/src/packaging/windows/package.ps1"; do
-  assert_contains "$script" 'telemetry-flags.mjs'
+  assert_not_contains "$script" 'telemetry-flags.mjs'
   assert_contains "$script" 'main.build='
-  assert_contains "$script" ' $telemetry"'
+  assert_not_contains "$script" '$telemetry'
 done
 for target in linux windows; do
-  assert_contains "$ROOT/.github/workflows/build-$target.yml" 'vars.POSTHOG_PROJECT_TOKEN'
-  assert_contains "$ROOT/.github/workflows/build-$target.yml" 'vars.POSTHOG_HOST'
+  assert_not_contains "$ROOT/.github/workflows/build-$target.yml" 'POSTHOG'
 done
-assert_contains "$BUILD_ACTION" "NETPROXY_TELEMETRY_REQUIRED: '1'"
-assert_contains "$BUILD_ACTION" 'POSTHOG_PROJECT_TOKEN: ${{ inputs.posthog-project-token }}'
-assert_contains "$BUILD_ACTION" 'POSTHOG_HOST: ${{ inputs.posthog-host }}'
-assert_contains "$SHARED_WORKFLOW" 'posthog-project-token: ${{ vars.POSTHOG_PROJECT_TOKEN }}'
-assert_contains "$SHARED_WORKFLOW" 'posthog-host: ${{ vars.POSTHOG_HOST }}'
+assert_not_contains "$BUILD_ACTION" 'NETPROXY_TELEMETRY_REQUIRED'
+assert_not_contains "$BUILD_ACTION" 'POSTHOG'
+assert_not_contains "$SHARED_WORKFLOW" 'POSTHOG'
+[ ! -e "$ROOT/.github/scripts/telemetry-flags.mjs" ] || {
+  printf '%s\n' '设备统计构建注入脚本应已删除' >&2
+  exit 1
+}
 assert_not_contains "$BUILD_ACTION" '\$\{\{[[:space:]]*vars\.'
 assert_not_contains "$BUILD_ACTION" 'full_name|lite_name|_lite'
 assert_not_contains "$BUILD_ACTION" 'netproxy-native|cmd/netproxy-native'

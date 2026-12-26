@@ -172,19 +172,12 @@ func startService(ctx context.Context, options Options, trigger string) error {
 // 恢复或重载已有快照时，不能重新生成配置或重入事务。
 func startCore(ctx context.Context, options Options, trigger string, prepared PrepareResult) (err error) {
 	attemptedAt := time.Now()
-	stage := "state"
-	defer func() {
-		if options.Telemetry != nil && ctx.Err() == nil {
-			_ = options.Telemetry.RecordStart(time.Now(), time.Since(attemptedAt), trigger, prepared.Backend, stage, startFailureReason(stage, err))
-		}
-	}()
 	if prepared.Config == "" {
 		if trigger != "config" {
 			if err := writeServiceState(options.StateFile, "preparing", 0, 0, 0, ""); err != nil {
 				return err
 			}
 		}
-		stage = "prepare"
 		prepared, err = Prepare(ctx, options)
 		if err != nil {
 			if trigger == "config" {
@@ -192,7 +185,6 @@ func startCore(ctx context.Context, options Options, trigger string, prepared Pr
 			}
 			return failServiceStart(options, 0, 0, "service.prepare_failed", "运行时配置生成失败", err)
 		}
-		stage = "check"
 		if err := checkPreparedConfiguration(ctx, options, prepared); err != nil {
 			if trigger == "config" {
 				return err
@@ -204,35 +196,16 @@ func startCore(ctx context.Context, options Options, trigger string, prepared Pr
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	stage = "launch"
 	command, logFile, err := newSingBoxCommand(options, prepared)
 	if err != nil {
 		return failServiceStart(options, 0, 0, "service.launch_failed", "无法打开内核日志", err)
 	}
 	checkpoint := checkpointCoreLog(logFile.Name())
-	stateFile, reporter, launchedAt := options.StateFile, options.Telemetry, time.Now()
-	if err := startServiceCommand(command, func(status *os.ProcessState) {
-		if reporter == nil || status == nil {
-			return
-		}
-		state, err := ReadServiceState(stateFile)
-		if err != nil || !unexpectedExit(state, status.Pid()) {
-			return
-		}
-		kind := "error"
-		if status.Success() {
-			kind = "clean"
-		} else if !status.Exited() {
-			kind = "signal"
-		}
-		now := time.Now()
-		_ = reporter.RecordExit(now, now.Sub(launchedAt), state.ActiveBackend, kind)
-	}); err != nil {
+	if err := startServiceCommand(command, nil); err != nil {
 		_ = logFile.Close()
 		return failServiceStart(options, 0, 0, "service.launch_failed", "sing-box 进程启动失败", err)
 	}
 	pid := command.Process.Pid
-	stage = "cgroup"
 	if err := ensureSingBoxRootCgroup(pid); err != nil {
 		_ = logFile.Close()
 		cause := &lifecycleFailure{"service.cgroup_failed", "sing-box 无法加入 root cgroup: " + err.Error(), err}
@@ -240,23 +213,19 @@ func startCore(ctx context.Context, options Options, trigger string, prepared Pr
 	}
 	_ = logFile.Close()
 	startedAt := time.Now().Unix()
-	stage = "state"
 	if err := writeServiceState(options.StateFile, "starting", int64(pid), startedAt, 0, ""); err != nil {
 		return failServiceStateWrite(options, pid, startedAt, "starting", err)
 	}
 
-	stage = "ready"
 	actualStartedAt, err := waitForServiceReady(ctx, options, pid, serviceReadyTimeout, 0)
 	if err != nil {
 		return failServiceStart(options, pid, startedAt, "service.ready_failed", "", checkpoint.failure(logFile.Name(), err))
 	}
 	startedAt = actualStartedAt / 1000
-	stage = "mode"
 	if _, err := syncConfiguredMode(ctx, options); err != nil {
 		return failServiceStart(options, pid, startedAt, "service.mode_sync_failed", "运行时出站模式同步失败", err)
 	}
 	readyAt := time.Now().Unix()
-	stage = "state"
 	if err := writeServiceState(options.StateFile, "ready", int64(pid), startedAt, readyAt, "", ServiceIdentity{prepared.Backend, actualStartedAt}); err != nil {
 		return failServiceStateWrite(options, pid, startedAt, "ready", err)
 	}
